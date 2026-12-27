@@ -1,0 +1,536 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Tomato Live",
+    "version": "0.8.0",
+    "description": "Every response includes X-Request-ID. JSON requests require application/json, up to 64 KiB. Offer acceptance requires an empty body."
+  },
+  "paths": {
+    "/api/eval/actors": {
+      "post": {
+        "summary": "Provision isolated evaluation actors",
+        "description": "Only registered with EVAL_ENABLED=true. No credentials required. By default, up to 1000 actors and 5000 total slots per request. Rider positions and heartbeats are seeded before success. Tokens expire after one hour.",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {"$ref":"#/components/schemas/ActorRequest"},
+              "example": {"riders":1,"restaurants":1,"customers":1,"near":{"lat":12.97,"lng":77.59},"rider_capacity":2}
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "New credentials. Do not cache or log.",
+            "content": {
+              "application/json": {
+                "schema": {"$ref":"#/components/schemas/ActorResponse"},
+                "example": {
+                  "riders": [{"id":"00000000-0000-4000-8000-000000000001","token":"...","capacity":2}],
+                  "restaurants": [{"id":"00000000-0000-4000-8000-000000000002","token":"..."}],
+                  "customers": [{"id":"00000000-0000-4000-8000-000000000003","token":"..."}]
+                }
+              }
+            }
+          },
+          "400": {"$ref":"#/components/responses/Invalid"},
+          "413": {"$ref":"#/components/responses/Large"},
+          "415": {"$ref":"#/components/responses/Media"},
+          "429": {"$ref":"#/components/responses/Limited"},
+          "503": {"$ref":"#/components/responses/Unavailable"}
+        }
+      }
+    },
+    "/livez": {
+      "get": {
+        "summary": "Check process liveness",
+        "responses": {
+          "200": {
+            "description": "Running",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/Health"},"example":{"status":"ok"}}}
+          },
+          "503": {"$ref":"#/components/responses/Unavailable"}
+        }
+      }
+    },
+    "/readyz": {
+      "get": {
+        "summary": "Check PostgreSQL, migration history, Redis and dispatch heartbeats",
+        "responses": {
+          "200": {
+            "description": "Ready",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/Health"},"example":{"status":"ready"}}}
+          },
+          "503": {
+            "description": "Unavailable or shutting down",
+            "content": {"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}
+          }
+        }
+      }
+    },
+    "/docs": {
+      "get": {
+        "summary": "Open interactive API reference",
+        "responses": {"200":{"description":"Reference","content":{"text/html":{"schema":{"type":"string"}}}}}
+      }
+    },
+    "/openapi.json": {
+      "get": {
+        "summary": "Download this OpenAPI document",
+        "responses": {"200":{"description":"Specification","content":{"application/json":{"schema":{"type":"object"}}}}}
+      }
+    },
+    "/api/orders": {
+      "post": {
+        "summary": "Place an order",
+        "description": "Customer bearer token and one nonblank Idempotency-Key up to 128 bytes. Same customer, key and normalized input replay the original 201. Changed input returns 409. Total is in minor units.",
+        "security": [{"Bearer":[]}],
+        "parameters": [{"name":"Idempotency-Key","in":"header","required":true,"schema":{"type":"string","minLength":1,"maxLength":128,"pattern":"\\S"}}],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {"$ref":"#/components/schemas/CreateOrder"},
+              "example": {"restaurant_id":"00000000-0000-4000-8000-000000000002","total":100,"dropoff":{"lat":12.98,"lng":77.6}}
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Order",
+            "content": {
+              "application/json": {
+                "schema": {"$ref":"#/components/schemas/Order"},
+                "example": {"id":"00000000-0000-4000-8000-000000000002","total":100,"status":"PLACED"}
+              }
+            }
+          },
+          "400": {"$ref":"#/components/responses/Invalid"},
+          "401": {"$ref":"#/components/responses/Unauthorized"},
+          "403": {"$ref":"#/components/responses/Forbidden"},
+          "404": {"$ref":"#/components/responses/Missing"},
+          "409": {"$ref":"#/components/responses/Conflict"},
+          "413": {"$ref":"#/components/responses/Large"},
+          "415": {"$ref":"#/components/responses/Media"},
+          "429": {"$ref":"#/components/responses/Limited"},
+          "503": {"$ref":"#/components/responses/Unavailable"}
+        }
+      }
+    },
+    "/api/orders/{id}": {
+      "get": {
+        "summary": "Read current order",
+        "description": "Bearer token for owner, restaurant, currently assigned rider or admin.",
+        "security": [{"Bearer":[]}],
+        "parameters": [{"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}],
+        "responses": {
+          "200": {
+            "description": "Order",
+            "content": {
+              "application/json": {
+                "schema": {"$ref":"#/components/schemas/Order"},
+                "example": {"id":"00000000-0000-4000-8000-000000000002","total":100,"status":"PLACED"}
+              }
+            }
+          },
+          "400": {"$ref":"#/components/responses/Invalid"},
+          "401": {"$ref":"#/components/responses/Unauthorized"},
+          "404": {"$ref":"#/components/responses/Missing"},
+          "429": {"$ref":"#/components/responses/Limited"},
+          "503": {"$ref":"#/components/responses/Unavailable"}
+        }
+      }
+    },
+    "/api/orders/{id}/status": {
+      "post": {
+        "summary": "Change order status",
+        "description": "Restaurant accepts after payment and marks READY. Assigned rider picks up and delivers. Cancellation needs a nonblank reason. Customer can cancel PLACED, restaurant through ACCEPTED and admin through READY. Requires a bearer token.",
+        "security": [{"Bearer":[]}],
+        "parameters": [{"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json":{"schema":{"$ref":"#/components/schemas/ChangeStatus"},"example":{"status":"ACCEPTED"}}}
+        },
+        "responses": {
+          "200": {"description":"Updated order","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Order"}}}},
+          "400": {"$ref":"#/components/responses/Invalid"},
+          "401": {"$ref":"#/components/responses/Unauthorized"},
+          "403": {"$ref":"#/components/responses/Forbidden"},
+          "404": {"$ref":"#/components/responses/Missing"},
+          "409": {"$ref":"#/components/responses/Conflict"},
+          "413": {"$ref":"#/components/responses/Large"},
+          "415": {"$ref":"#/components/responses/Media"},
+          "429": {"$ref":"#/components/responses/Limited"},
+          "503": {"$ref":"#/components/responses/Unavailable"}
+        }
+      }
+    },
+    "/api/payments/webhook": {
+      "post": {
+        "summary": "Record payment success",
+        "description": "X-Signature requires t=<unix seconds>,v1=<hex HMAC-SHA256(secret, \"<t>.<raw body>\")>. Clock skew up to 300 seconds. Duplicate event or paid order and amount mismatch return 409.",
+        "security": [],
+        "parameters": [{"name":"X-Signature","in":"header","required":true,"schema":{"type":"string","pattern":"^t=[0-9]{1,19},v1=[a-fA-F0-9]{64}$"}}],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {"$ref":"#/components/schemas/Payment"},
+              "example": {
+                "id": "payment-1",
+                "type": "payment.succeeded",
+                "data": {"order_id":"00000000-0000-4000-8000-000000000002","amount":100}
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Recorded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["received"],
+                  "properties": {"received":{"type":"boolean","enum":[true]}}
+                },
+                "example": {"received":true}
+              }
+            }
+          },
+          "400": {"$ref":"#/components/responses/Invalid"},
+          "401": {"$ref":"#/components/responses/Unauthorized"},
+          "404": {"$ref":"#/components/responses/Missing"},
+          "409": {"$ref":"#/components/responses/Conflict"},
+          "413": {"$ref":"#/components/responses/Large"},
+          "415": {"$ref":"#/components/responses/Media"},
+          "429": {"$ref":"#/components/responses/Limited"},
+          "503": {"$ref":"#/components/responses/Unavailable"}
+        }
+      }
+    },
+    "/api/riders/{id}/location": {
+      "post": {
+        "summary": "Update rider location",
+        "description": "Same rider bearer token only. Send every five seconds. Redis receipt order wins. Offline after 60 seconds.",
+        "security": [{"Bearer":[]}],
+        "parameters": [{"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}],
+        "requestBody": {
+          "required": true,
+          "content": {"application/json":{"schema":{"$ref":"#/components/schemas/Point"},"example":{"lat":12.98,"lng":77.6}}}
+        },
+        "responses": {
+          "204": {"description":"Location recorded"},
+          "400": {"$ref":"#/components/responses/Invalid"},
+          "401": {"$ref":"#/components/responses/Unauthorized"},
+          "403": {"$ref":"#/components/responses/Forbidden"},
+          "404": {"$ref":"#/components/responses/Missing"},
+          "413": {"$ref":"#/components/responses/Large"},
+          "415": {"$ref":"#/components/responses/Media"},
+          "429": {"$ref":"#/components/responses/Limited"},
+          "503": {"$ref":"#/components/responses/Unavailable"}
+        }
+      }
+    },
+    "/api/riders/{id}/offers": {
+      "get": {
+        "summary": "Poll rider offers",
+        "description": "Same rider bearer token only. Unexpired pending offers ordered by deadline then ID. Returns an empty array when none remain.",
+        "security": [{"Bearer":[]}],
+        "parameters": [{"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}],
+        "responses": {
+          "200": {
+            "description": "Rider offers",
+            "content": {
+              "application/json": {
+                "schema": {"$ref":"#/components/schemas/Offers"},
+                "example": {"offers":[{"offer_id":"00000000-0000-4000-8000-000000000004","order_id":"00000000-0000-4000-8000-000000000002"}]}
+              }
+            }
+          },
+          "400": {"$ref":"#/components/responses/Invalid"},
+          "401": {"$ref":"#/components/responses/Unauthorized"},
+          "403": {"$ref":"#/components/responses/Forbidden"},
+          "404": {"$ref":"#/components/responses/Missing"},
+          "429": {"$ref":"#/components/responses/Limited"},
+          "503": {"$ref":"#/components/responses/Unavailable"}
+        }
+      }
+    },
+    "/api/riders/{id}/offers/{offerId}/accept": {
+      "post": {
+        "summary": "Accept a pending rider offer",
+        "description": "Same rider bearer token and empty body. Requires fresh presence and a decision before the 30-second deadline. Keeps READY. Retrying an ASSIGNED offer returns the current order.",
+        "security": [{"Bearer":[]}],
+        "parameters": [{"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}},{"name":"offerId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}],
+        "responses": {
+          "200": {
+            "description": "Assigned order",
+            "content": {
+              "application/json": {
+                "schema": {"$ref":"#/components/schemas/Order"},
+                "example": {"id":"00000000-0000-4000-8000-000000000002","status":"READY","total":100}
+              }
+            }
+          },
+          "400": {"$ref":"#/components/responses/Invalid"},
+          "401": {"$ref":"#/components/responses/Unauthorized"},
+          "403": {"$ref":"#/components/responses/Forbidden"},
+          "404": {"$ref":"#/components/responses/Missing"},
+          "409": {"$ref":"#/components/responses/Conflict"},
+          "413": {"$ref":"#/components/responses/Large"},
+          "429": {"$ref":"#/components/responses/Limited"},
+          "503": {"$ref":"#/components/responses/Unavailable"}
+        }
+      }
+    },
+    "/api/orders/{id}/track": {
+      "get": {
+        "summary": "Track an order over SSE",
+        "description": "Owning customer only. Replay missing order versions through the current snapshot, then stream order and location changes. Snapshot and order have decimal IDs. Location has no ID. Live frames carry rider, assigned (except on location), UTC eta and eta_reason. Estimates are approximate. Heartbeat every 15 seconds. Closes after delivery, cancellation or credential expiry. Returns 503 before streaming when all 4096 local subscription slots are occupied.",
+        "security": [{"Bearer":[]}],
+        "parameters": [{"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}},{"name":"Last-Event-ID","in":"header","required":false,"schema":{"type":"string"},"description":"Last durable version for this order. Invalid or unavailable cursors reset."}],
+        "responses": {
+          "200": {
+            "description": "Unbuffered event stream",
+            "content": {
+              "text/event-stream": {
+                "schema": {"type":"string"},
+                "example": "id: 1\nevent: snapshot\ndata: {\"id\":\"00000000-0000-4000-8000-000000000002\",\"status\":\"PLACED\",\"total\":100,\"kind\":\"PLACED\",\"rider\":null,\"assigned\":false,\"eta\":null,\"eta_reason\":\"UNASSIGNED\"}\n\n"
+              }
+            }
+          },
+          "400": {"$ref":"#/components/responses/Invalid"},
+          "401": {"$ref":"#/components/responses/Unauthorized"},
+          "403": {"$ref":"#/components/responses/Forbidden"},
+          "404": {"$ref":"#/components/responses/Missing"},
+          "429": {"$ref":"#/components/responses/Limited"},
+          "503": {"$ref":"#/components/responses/Unavailable"}
+        }
+      }
+    },
+    "/api/support/ask": {
+      "post": {
+        "summary": "Ask about an order",
+        "description": "Order owner only. Ask about progress, pickup, arrival or a delay. Keep personal information out of questions. Configured models plan read-only tool calls. A local fallback handles recognized questions if the provider is unavailable.",
+        "security": [{"Bearer":[]}],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["order_id","question"],
+                "properties": {
+                  "order_id": {"type":"string","format":"uuid"},
+                  "question": {"type":"string","minLength":1,"maxLength":1000,"pattern":"\\S"}
+                }
+              },
+              "example": {"order_id":"00000000-0000-4000-8000-000000000002","question":"Why is my order late?"}
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Tool-derived answer or clarification. Null ETA if unavailable. Delay codes describe observed waits.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["order_id","status","answer","delay_reason","eta"],
+                  "properties": {
+                    "order_id": {"type":"string","format":"uuid"},
+                    "status": {"type":"string","nullable":true,"enum":["PLACED","ACCEPTED","READY","PICKED_UP","DELIVERED","CANCELLED",null]},
+                    "answer": {"type":"string"},
+                    "delay_reason": {
+                      "type": "string",
+                      "nullable": true,
+                      "enum": ["PAYMENT_PENDING","RESTAURANT_WAIT","PREPARATION","NO_RIDER","OFFER_TIMEOUT","RIDER_OFFLINE","IN_TRANSIT_DELAY","UNKNOWN",null]
+                    },
+                    "eta": {"type":"string","format":"date-time","nullable":true}
+                  }
+                },
+                "example": {
+                  "order_id": "00000000-0000-4000-8000-000000000002",
+                  "status": "READY",
+                  "answer": "Your order is ready. No rider is assigned yet. An arrival estimate is unavailable. No eligible rider was found on the last search.",
+                  "delay_reason": "NO_RIDER",
+                  "eta": null
+                }
+              }
+            }
+          },
+          "400": {"$ref":"#/components/responses/Invalid"},
+          "401": {"$ref":"#/components/responses/Unauthorized"},
+          "403": {"$ref":"#/components/responses/Forbidden"},
+          "404": {"$ref":"#/components/responses/Missing"},
+          "413": {"$ref":"#/components/responses/Large"},
+          "415": {"$ref":"#/components/responses/Media"},
+          "429": {"$ref":"#/components/responses/Limited"},
+          "503": {"$ref":"#/components/responses/Unavailable"}
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {"Bearer":{"type":"http","scheme":"bearer","bearerFormat":"JWT"}},
+    "responses": {
+      "Invalid": {
+        "description": "Invalid request or fixture budget exceeded",
+        "content": {"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}
+      },
+      "Large": {
+        "description": "Body exceeds 64 KiB",
+        "content": {"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}
+      },
+      "Media": {
+        "description": "Expected application/json",
+        "content": {"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}
+      },
+      "Unavailable": {
+        "description": "Dependency unavailable",
+        "content": {"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}
+      },
+      "Unauthorized": {
+        "description": "Invalid credentials or signature",
+        "content": {"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}
+      },
+      "Forbidden": {
+        "description": "Role not permitted",
+        "content": {"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}
+      },
+      "Missing": {
+        "description": "Resource unavailable to caller",
+        "content": {"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}
+      },
+      "Conflict": {
+        "description": "Conflict with current state, payment or prior command",
+        "content": {"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}}
+      },
+      "Limited": {
+        "description": "Rate limit exceeded. Retry after the indicated number of seconds.",
+        "content": {"application/json":{"schema":{"$ref":"#/components/schemas/Error"}}},
+        "headers": {"Retry-After":{"schema":{"type":"integer","minimum":1}}}
+      }
+    },
+    "schemas": {
+      "ActorRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["riders","restaurants","customers","near","rider_capacity"],
+        "properties": {
+          "riders": {"type":"integer","minimum":0},
+          "restaurants": {"type":"integer","minimum":0},
+          "customers": {"type":"integer","minimum":0},
+          "rider_capacity": {"type":"integer","minimum":1},
+          "near": {"$ref":"#/components/schemas/Point"}
+        }
+      },
+      "ActorResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["riders","restaurants","customers"],
+        "properties": {
+          "riders": {"type":"array","items":{"$ref":"#/components/schemas/Rider"}},
+          "restaurants": {"type":"array","items":{"$ref":"#/components/schemas/Actor"}},
+          "customers": {"type":"array","items":{"$ref":"#/components/schemas/Actor"}}
+        }
+      },
+      "Actor": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id","token"],
+        "properties": {"id":{"type":"string","format":"uuid"},"token":{"type":"string","minLength":1}}
+      },
+      "Rider": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id","token","capacity"],
+        "properties": {
+          "id": {"type":"string","format":"uuid"},
+          "token": {"type":"string","minLength":1},
+          "capacity": {"type":"integer","minimum":1}
+        }
+      },
+      "Health": {"type":"object","required":["status"],"properties":{"status":{"type":"string","enum":["ok","ready"]}}},
+      "Error": {
+        "type": "object",
+        "required": ["error"],
+        "properties": {
+          "error": {
+            "type": "object",
+            "required": ["code","message","request_id"],
+            "properties": {"code":{"type":"string"},"message":{"type":"string"},"request_id":{"type":"string"}}
+          }
+        }
+      },
+      "Point": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["lat","lng"],
+        "properties": {
+          "lat": {"type":"number","minimum":-85.05112878,"maximum":85.05112878},
+          "lng": {"type":"number","minimum":-180,"maximum":180}
+        }
+      },
+      "Order": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id","status","total"],
+        "properties": {
+          "id": {"type":"string","format":"uuid"},
+          "status": {"type":"string","enum":["PLACED","ACCEPTED","READY","PICKED_UP","DELIVERED","CANCELLED"]},
+          "total": {"type":"integer","format":"int64","minimum":1}
+        }
+      },
+      "CreateOrder": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["restaurant_id","total","dropoff"],
+        "properties": {
+          "restaurant_id": {"type":"string","format":"uuid"},
+          "total": {"type":"integer","format":"int64","minimum":1},
+          "dropoff": {"$ref":"#/components/schemas/Point"}
+        }
+      },
+      "ChangeStatus": {
+        "oneOf": [{"type":"object","additionalProperties":false,"required":["status"],"properties":{"status":{"type":"string","enum":["ACCEPTED","READY","PICKED_UP","DELIVERED"]}}},{"type":"object","additionalProperties":false,"required":["status","reason"],"properties":{"status":{"type":"string","enum":["CANCELLED"]},"reason":{"type":"string","minLength":1,"maxLength":256,"pattern":"\\S"}}}]
+      },
+      "Payment": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id","type","data"],
+        "properties": {
+          "id": {"type":"string","minLength":1,"maxLength":256,"pattern":"\\S"},
+          "type": {"type":"string","enum":["payment.succeeded"]},
+          "data": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["order_id","amount"],
+            "properties": {"order_id":{"type":"string","format":"uuid"},"amount":{"type":"integer","format":"int64","minimum":1}}
+          }
+        }
+      },
+      "Offers": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["offers"],
+        "properties": {
+          "offers": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["offer_id","order_id"],
+              "properties": {"offer_id":{"type":"string","format":"uuid"},"order_id":{"type":"string","format":"uuid"}}
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,17 @@
+.env
+.env.*
+!.env.example
+*.env
+*.pem
+*.key
+*.dump
+*.sql.gz
+*.rdb
+*.aof
+/bin/
+/tomato
+/tomato.exe
+*.test
+*.test.exe
+*.log
+coverage.*

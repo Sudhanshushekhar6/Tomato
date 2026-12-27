@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tomato Live API</title>
+<style>
+ body { font: 1rem/1.55 system-ui; max-width: 48rem; margin: 4rem auto; padding: 0 1rem; color: #20252c }
+ a,summary { color: #a62c1b }
+ details { border-top: 1px solid #ddd; padding: 1rem 0 }
+ summary,button { cursor: pointer; font-weight: 600 }
+ button { padding: .5rem 1rem }
+ pre { white-space: pre-wrap; overflow-wrap: anywhere }
+</style>
+<h1>Tomato Live API</h1>
+<p><a href="/openapi.json">OpenAPI specification</a></p>
+<main></main>
+<script>
+const main = document.querySelector("main");
+async function render() {
+  const spec = await (await fetch("/openapi.json")).json();
+  for (const [path, methods] of Object.entries(spec.paths)) {
+    for (const [method, op] of Object.entries(methods)) {
+      const item = document.createElement("details");
+      const title = document.createElement("summary");
+      title.textContent = method.toUpperCase() + " " + path + " · " + op.summary;
+      item.append(title);
+      if (op.description) {
+        const description = document.createElement("p");
+        description.textContent = op.description;
+        item.append(description);
+      }
+      if (op.requestBody) {
+        const example = document.createElement("pre");
+        example.textContent = JSON.stringify(op.requestBody.content["application/json"].example, null, 2);
+        item.append(example);
+      }
+      for (const [code, response] of Object.entries(op.responses)) {
+        const line = document.createElement("p");
+        const resolved = response.$ref ? spec.components.responses[response.$ref.split("/").pop()] : response;
+        line.textContent = code + " " + resolved.description;
+        item.append(line);
+      }
+      if (method === "get" && !op.security) {
+        const run = document.createElement("button");
+        const result = document.createElement("pre");
+        run.textContent = "Send GET";
+        run.onclick = async () => {
+          try {
+            const res = await fetch(path);
+            result.textContent = res.status + " " + await res.text();
+          } catch { result.textContent = "Request failed"; }
+        };
+        item.append(run, result);
+      }
+      main.append(item);
+    }
+  }
+}
+render().catch(() => main.textContent = "Unable to load specification");
+</script>
+</html>

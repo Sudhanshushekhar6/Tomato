@@ -1,0 +1,111 @@
+x-database-url: &database-url "postgres://tomato:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@postgres:5432/tomato?sslmode=disable"
+x-redis-url: &redis-url "redis://:${REDIS_PASSWORD:?Set REDIS_PASSWORD}@redis:6379/0"
+
+services:
+  postgres:
+    image: postgres:17.6-alpine
+    environment:
+      POSTGRES_USER: tomato
+      POSTGRES_DB: tomato
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "tomato", "-d", "tomato"]
+      interval: 3s
+      timeout: 2s
+      retries: 20
+
+  redis:
+    image: redis:7.4.5-alpine
+    environment:
+      REDISCLI_AUTH: ${REDIS_PASSWORD:?Set REDIS_PASSWORD}
+    command:
+      - sh
+      - -ec
+      - |
+        exec docker-entrypoint.sh redis-server - <<EOF
+        requirepass $$REDISCLI_AUTH
+        appendonly yes
+        maxmemory-policy noeviction
+        EOF
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli ping | grep -qx PONG"]
+      interval: 3s
+      timeout: 2s
+      retries: 20
+
+  migrate:
+    build: .
+    command: ["migrate"]
+    environment:
+      DATABASE_URL: *database-url
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  app:
+    build: .
+    environment:
+      DATABASE_URL: *database-url
+      REDIS_URL: *redis-url
+      PAYMENT_WEBHOOK_SECRET: ${PAYMENT_WEBHOOK_SECRET:?Set PAYMENT_WEBHOOK_SECRET}
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET}
+      LLM_PROVIDER: "${LLM_PROVIDER:-disabled}"
+      LLM_MODEL: "${LLM_MODEL:-}"
+      LLM_ENDPOINT: "${LLM_ENDPOINT:-}"
+      LLM_API_KEY: "${LLM_API_KEY:-}"
+      LLM_TIMEOUT: "${LLM_TIMEOUT:-2500ms}"
+      RATE_LIMIT_ENABLED: "${RATE_LIMIT_ENABLED:-true}"
+      RATE_STANDARD: "${RATE_STANDARD:-10,30}"
+      RATE_KITCHEN: "${RATE_KITCHEN:-50,600}"
+      RATE_SUPPORT: "${RATE_SUPPORT:-10,5}"
+      RATE_EVAL: "${RATE_EVAL:-10,5}"
+      RATE_WEBHOOK: "${RATE_WEBHOOK:-100,500}"
+      RATE_ANONYMOUS: "${RATE_ANONYMOUS:-10,30}"
+      BATCHING_ENABLED: "${BATCHING_ENABLED:-false}"
+      SURGE_ENABLED: "${SURGE_ENABLED:-false}"
+      ETA_SPEED_KMH: "${ETA_SPEED_KMH:-20}"
+      DISPATCH_RADIUS_KM: "${DISPATCH_RADIUS_KM:-5}"
+      JWT_ISSUER: ${JWT_ISSUER:-tomato}
+      JWT_AUDIENCE: ${JWT_AUDIENCE:-tomato-api}
+      EVAL_ENABLED: "${EVAL_ENABLED:-false}"
+      EVAL_MAX_ACTORS: "${EVAL_MAX_ACTORS:-1000}"
+      EVAL_MAX_SLOTS: "${EVAL_MAX_SLOTS:-5000}"
+    ports:
+      - "127.0.0.1:${HTTP_PORT:-8080}:8080"
+    stop_grace_period: 15s
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-T", "3", "-O", "/dev/null", "http://127.0.0.1:8080/readyz"]
+      interval: 5s
+      timeout: 4s
+      retries: 10
+
+  integration:
+    profiles: ["test"]
+    build:
+      context: .
+      target: source
+    command: ["go", "test", "-tags=integration", "-count=1", "./..."]
+    environment:
+      GOMAXPROCS: "2"
+      GOMEMLIMIT: 768MiB
+      DATABASE_URL: *database-url
+      REDIS_URL: *redis-url
+      PAYMENT_WEBHOOK_SECRET: ${PAYMENT_WEBHOOK_SECRET:?Set PAYMENT_WEBHOOK_SECRET}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+volumes:
+  postgres-data:
+  redis-data:

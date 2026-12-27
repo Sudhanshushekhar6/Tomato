@@ -1,0 +1,61 @@
+name: CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5.5.0
+        with:
+          go-version-file: go.mod
+      - name: Verify formatting and modules
+        run: |
+          test -z "$(gofmt -l cmd internal)"
+          go mod tidy -diff
+          go mod verify
+      - name: Build and test
+        run: |
+          go vet ./...
+          go build ./...
+          go test ./...
+          go test -race ./...
+      - name: Generate disposable local credentials
+        run: |
+          umask 077
+          echo "POSTGRES_PASSWORD=$(openssl rand -hex 24)" > .env
+          echo "REDIS_PASSWORD=$(openssl rand -hex 24)" >> .env
+          echo "PAYMENT_WEBHOOK_SECRET=$(openssl rand -hex 32)" >> .env
+          echo "JWT_SECRET=$(openssl rand -hex 32)" >> .env
+      - name: Build images and check migrations
+        run: |
+          docker compose config --quiet
+          docker compose up --build -d --wait
+          docker compose run --rm --no-deps migrate
+          docker compose run --rm --build integration
+      - name: Smoke test HTTP, dependency recovery and shutdown
+        run: |
+          base=http://127.0.0.1:8080
+          curl -fsS "$base/docs" | grep -q '/openapi.json'
+          curl -fsS "$base/openapi.json" | jq -e '.paths["/readyz"].get.responses["503"]'
+          for service in redis postgres; do
+            docker compose stop "$service"
+            curl -fsS "$base/livez"
+            test "$(curl -sS -o /dev/null -w '%{http_code}' "$base/readyz")" = 503
+            docker compose start "$service"
+            curl --retry 10 --retry-delay 2 -fsS "$base/readyz"
+          done
+          docker compose stop app
+          docker compose logs app | grep -q 'HTTP server stopped'
+      - name: Remove CI services
+        if: always() && hashFiles('.env') != ''
+        run: docker compose down -v

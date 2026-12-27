@@ -1,0 +1,155 @@
+{
+    "Config":  {
+                   "Seed":  42,
+                   "Customers":  10,
+                   "Restaurants":  1,
+                   "Riders":  100,
+                   "Capacity":  2,
+                   "Orders":  300,
+                   "Tracking":  30,
+                   "Sample":  10,
+                   "Duration":  120000000000,
+                   "Ping":  5000000000,
+                   "Poll":  400000000,
+                   "Timeout":  5000000000,
+                   "Drain":  60000000000,
+                   "Pickup":  150000000,
+                   "Delivery":  400000000,
+                   "Rate":  0,
+                   "Accept":  1,
+                   "Offline":  0,
+                   "Burst":  false,
+                   "Duplicate":  false
+               },
+    "Window":  {
+                   "Created":  300,
+                   "Assigned":  300,
+                   "Delivered":  298
+               },
+    "Final":  {
+                  "Created":  300,
+                  "Assigned":  300,
+                  "Delivered":  300
+              },
+    "Pending":  0,
+    "Requests":  34503,
+    "Failures":  0,
+    "Ignored":  0,
+    "OfflineRiders":  0,
+    "Tracked":  30,
+    "StreamsStarted":  30,
+    "ElapsedMS":  121153,
+    "LatencyMS":  {
+                      "ACCEPTED":  {
+                                       "P50":  14.29,
+                                       "P95":  77.72,
+                                       "P99":  104.39
+                                   },
+                      "DELIVERED":  {
+                                        "P50":  18.7,
+                                        "P95":  89.65,
+                                        "P99":  212.62
+                                    },
+                      "PICKED_UP":  {
+                                        "P50":  13.79,
+                                        "P95":  70.22,
+                                        "P99":  269.42
+                                    },
+                      "READY":  {
+                                    "P50":  14.64,
+                                    "P95":  75.08,
+                                    "P99":  136.75
+                                },
+                      "accept":  {
+                                     "P50":  18.71,
+                                     "P95":  85.03,
+                                     "P99":  154.49
+                                 },
+                      "actors":  {
+                                     "P50":  106.2,
+                                     "P95":  106.2,
+                                     "P99":  106.2
+                                 },
+                      "api":  {
+                                  "P50":  5.29,
+                                  "P95":  46.28,
+                                  "P99":  268.33
+                              },
+                      "assignment":  {
+                                         "P50":  384.88,
+                                         "P95":  690.36,
+                                         "P99":  1023.75
+                                     },
+                      "create":  {
+                                     "P50":  16.16,
+                                     "P95":  102.88,
+                                     "P99":  989.45
+                                 },
+                      "location":  {
+                                       "P50":  5.32,
+                                       "P95":  52.6,
+                                       "P99":  1037.62
+                                   },
+                      "offer":  {
+                                    "P50":  166.11,
+                                    "P95":  342.47,
+                                    "P99":  615.22
+                                },
+                      "ownership":  {
+                                        "P50":  9.94,
+                                        "P95":  9.94,
+                                        "P99":  9.94
+                                    },
+                      "pay":  {
+                                  "P50":  12.06,
+                                  "P95":  71.92,
+                                  "P99":  210.08
+                              },
+                      "poll":  {
+                                   "P50":  5.06,
+                                   "P95":  41.01,
+                                   "P99":  228.28
+                               },
+                      "sse":  {
+                                  "P50":  376.33,
+                                  "P95":  919.22,
+                                  "P99":  1012.97
+                              }
+                  },
+    "Errors":  {
+                   "audit query":  1
+               },
+    "Violations":  {
+
+                   },
+    "Audits":  35,
+    "MaxOutstanding":  1,
+    "MaxLockWaiters":  1,
+    "ActiveHolds":  0,
+    "Expired":  0,
+    "OldestDueMS":  801,
+    "Server":  {
+                   "wait_ms":  8790,
+                   "goroutines":  163,
+                   "search_retries":  0,
+                   "pool_waits":  620,
+                   "batching":  "false",
+                   "conflicts":  7,
+                   "pending":  1,
+                   "memory_peak":  "32661504",
+                   "buildExit":  0,
+                   "redis_us":  6643661,
+                   "heap_bytes":  14822384,
+                   "surge":  "false",
+                   "pool_size":  16,
+                   "worker_errors":  0,
+                   "slow":  0,
+                   "redis_calls":  3591,
+                   "buildRunningAtDrain":  false,
+                   "pool_max":  16,
+                   "queue_lag":  0,
+                   "publish_errors":  0,
+                   "pool_busy":  3,
+                   "cpu":  "93532983"
+               }
+}
