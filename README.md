@@ -204,27 +204,3 @@ See the [browser smoke test](docs/TESTING_STRATEGY.md#browser-smoke) and [simula
 
 [Architecture](docs/ARCHITECTURE.md) · [Schema](docs/DATABASE_DESIGN.md) · [Dispatch protocol](docs/DISPATCH_DESIGN.md) · [Requirements coverage](docs/REQUIREMENTS_TRACEABILITY.md)
 
-## Testing and performance
-
-### Local benchmarks
-
-Selected [revised runs](docs/PERFORMANCE.md#revised-p8-matrix) used Docker Desktop, 100 moving riders, two slots each and compressed delivery times. Assignment latency runs from `READY` to offer acceptance. Throughput counts assignments within the window. Final delivery time includes the remaining work after cutoff.
-
-| Profile | Assigned by cutoff | Delivered by cutoff | Assignments/s | p95 assignment | Final deliveries |
-|---|---:|---:|---:|---:|---:|
-| [Ordinary, 10 s](docs/results/p8r-off-a2.json) | 182/200 | 125 | 18.20 | 1,245 ms | 200 in 14.105 s |
-| [Ordinary, 120 s](docs/results/p8r-off-b.json) | 299/300 | 291 | 2.49 | 1,179 ms | 300 in 123.421 s |
-| [Batching and surge, 120 s](docs/results/p8r-both-b.json) | 300/300 | 291 | 2.50 | 1,187 ms | 300 in 123.409 s |
-
-Across all four revised 120-second configurations, **163 SQL audits found zero invariant violations**, including duplicate assignments, overlapping reservations and capacity breaches. All 1,200 orders reached delivery after drain. The [full report](docs/PERFORMANCE.md) includes failed attempts, contention and burst results.
-
-### Railway verification
-
-- [Public workflow](docs/P9C_VERIFICATION.md) — 98 checks passed across five synthetic orders. Four were delivered and one was cancelled. Request p95 was 251 ms across 130 requests, including intentional rejections.
-- [External support verification](docs/P9D_VERIFICATION.md) — with Gemini configured, logs recorded four accepted tool plans, five scoped reads, zero provider failures and zero fallbacks. A different customer's request returned 404.
-
-## Deployment limitations
-
-- [Railway Free](https://docs.railway.com/pricing/plans) allows up to 1 vCPU and 0.5 GB RAM per service. The public deployment has **no verified 200- or 300-order load result**. The daily volume is a design target.
-- PostgreSQL has persistent storage. The deployed Redis service has no persistent volume. A reset can clear presence, queues and rate-limit counters. PostgreSQL retains assignments and pending work. Riders must ping again. Recovery was tested locally.
-- The shared assessment environment can return **429**. Respect `Retry-After`. An interrupted stream can reconnect with its last durable event ID. ETA is an estimate based on distance and configured speed.
