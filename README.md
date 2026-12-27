@@ -43,7 +43,13 @@ docker compose up --build -d --wait
 
 Compose requires both passwords and uses them to construct connection URLs. Use hex values to avoid URL escaping. Only the HTTP port is published, on loopback. Change `HTTP_PORT` in `.env` if 8080 is taken. PostgreSQL and Redis have separate persistent volumes. Redis uses AOF and no eviction. The one-shot `migrate` container should exit with code 0 before the app starts.
 
-Open [the interactive reference](http://127.0.0.1:8080/docs) and expand a GET operation to send a request. Check the stack with these commands. In Windows PowerShell use `curl.exe` for curl.
+Open [Swagger UI](http://127.0.0.1:8080/docs) on the running app. Expand an operation, choose **Try it out**, edit the fields and select **Execute**. The page uses the current origin. **Authorize** takes a raw JWT. Log out there to change tokens. Reload to clear the page. Treat actor responses as credentials.
+
+For an isolated assessment, follow **Order walkthrough** in `/docs`. Generate actors and use the role buttons to authorize the first actor of each type. Replace sample IDs and use a new payment event ID per order. On HTTPS or loopback, `auto` in X-Signature signs the outgoing bytes with the brief's public mock value. The server still verifies the webhook. **Rider movement** sends at most 60 updates, five seconds apart. Stop it after delivery. Both helpers require evaluation mode.
+
+**Live tracking** accepts the owner's JWT or current authorization. Executing the tracking operation also opens this panel. Swagger displays the first frame. The panel shows live events and keeps the latest 80. Disconnect and reconnect with Last-Event-ID for order replay and a fresh position. Running tools keep their starting token when you switch roles. A support response can use the local fallback even on HTTP 200.
+
+Check the stack with these commands. In Windows PowerShell use `curl.exe` for curl.
 
 ```sh
 docker compose ps -a

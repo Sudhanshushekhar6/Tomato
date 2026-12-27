@@ -5,9 +5,37 @@
     "version": "0.8.0",
     "description": "Every response includes X-Request-ID. JSON requests require application/json, up to 64 KiB. Offer acceptance requires an empty body."
   },
+  "tags": [
+    {
+      "name": "Evaluation"
+    },
+    {
+      "name": "Orders"
+    },
+    {
+      "name": "Payments"
+    },
+    {
+      "name": "Rider Location"
+    },
+    {
+      "name": "Rider Dispatch"
+    },
+    {
+      "name": "Live Tracking"
+    },
+    {
+      "name": "AI Customer Support"
+    },
+    {
+      "name": "Health and Documentation"
+    }
+  ],
   "paths": {
     "/api/eval/actors": {
       "post": {
+        "tags": ["Evaluation"],
+        "operationId": "createActors",
         "summary": "Provision isolated evaluation actors",
         "description": "Only registered with EVAL_ENABLED=true. No credentials required. By default, up to 1000 actors and 5000 total slots per request. Rider positions and heartbeats are seeded before success. Tokens expire after one hour.",
         "security": [],
@@ -44,7 +72,11 @@
     },
     "/livez": {
       "get": {
+        "tags": ["Health and Documentation"],
+        "operationId": "live",
         "summary": "Check process liveness",
+        "security": [],
+        "description": "Public GET. Checks the process and dispatch loops. A stopped worker returns 503.",
         "responses": {
           "200": {
             "description": "Running",
@@ -56,7 +88,11 @@
     },
     "/readyz": {
       "get": {
+        "tags": ["Health and Documentation"],
+        "operationId": "ready",
         "summary": "Check PostgreSQL, migration history, Redis and dispatch heartbeats",
+        "security": [],
+        "description": "Public GET. Checks dependencies and worker health within two seconds. A 503 means the instance cannot serve traffic.",
         "responses": {
           "200": {
             "description": "Ready",
@@ -71,22 +107,43 @@
     },
     "/docs": {
       "get": {
+        "tags": ["Health and Documentation"],
+        "operationId": "docs",
         "summary": "Open interactive API reference",
-        "responses": {"200":{"description":"Reference","content":{"text/html":{"schema":{"type":"string"}}}}}
+        "security": [],
+        "description": "Public GET. Browse the interactive reference. Leave asset empty for the HTML page. The asset selector is for local scripts and styles.",
+        "parameters": [{"name":"asset","in":"query","description":"Optional bundled asset name, e.g. console.css","schema":{"type":"string"}}],
+        "responses": {
+          "200": {
+            "description":"Reference page or selected asset. HTML example shows the opening line.",
+            "content":{
+              "text/html":{"schema":{"type":"string"},"example":"<!doctype html>"},
+              "text/css":{"schema":{"type":"string"}},
+              "text/javascript":{"schema":{"type":"string"}}
+            }
+          },
+          "404":{"$ref":"#/components/responses/Missing"}
+        }
       }
     },
     "/openapi.json": {
       "get": {
+        "tags": ["Health and Documentation"],
+        "operationId": "openAPI",
         "summary": "Download this OpenAPI document",
-        "responses": {"200":{"description":"Specification","content":{"application/json":{"schema":{"type":"object"}}}}}
+        "security": [],
+        "description": "Public GET. Read the current JSON contract. Evaluation operations are present only when enabled.",
+        "responses": {"200":{"description":"Specification (example excerpt)","content":{"application/json":{"schema":{"type":"object"},"example":{"openapi":"3.0.3","info":{"title":"Tomato Live","version":"0.8.0"}}}}}}
       }
     },
     "/api/orders": {
       "post": {
+        "tags": ["Orders"],
+        "operationId": "createOrder",
         "summary": "Place an order",
         "description": "Customer bearer token and one nonblank Idempotency-Key up to 128 bytes. Same customer, key and normalized input replay the original 201. Changed input returns 409. Total is in minor units.",
         "security": [{"Bearer":[]}],
-        "parameters": [{"name":"Idempotency-Key","in":"header","required":true,"schema":{"type":"string","minLength":1,"maxLength":128,"pattern":"\\S"}}],
+        "parameters": [{"name":"Idempotency-Key","example":"order-001","description":"Unique per customer and intended order. Reuse only for retries.","in":"header","required":true,"schema":{"type":"string","minLength":1,"maxLength":128,"pattern":"\\S"}}],
         "requestBody": {
           "required": true,
           "content": {
@@ -102,7 +159,7 @@
             "content": {
               "application/json": {
                 "schema": {"$ref":"#/components/schemas/Order"},
-                "example": {"id":"00000000-0000-4000-8000-000000000002","total":100,"status":"PLACED"}
+                "example": {"id":"00000000-0000-4000-8000-000000000005","total":100,"status":"PLACED"}
               }
             }
           },
@@ -120,17 +177,19 @@
     },
     "/api/orders/{id}": {
       "get": {
+        "tags": ["Orders"],
+        "operationId": "getOrder",
         "summary": "Read current order",
         "description": "Bearer token for owner, restaurant, currently assigned rider or admin.",
         "security": [{"Bearer":[]}],
-        "parameters": [{"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}],
+        "parameters": [{"name":"id","description":"Order UUID","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}],
         "responses": {
           "200": {
             "description": "Order",
             "content": {
               "application/json": {
                 "schema": {"$ref":"#/components/schemas/Order"},
-                "example": {"id":"00000000-0000-4000-8000-000000000002","total":100,"status":"PLACED"}
+                "example": {"id":"00000000-0000-4000-8000-000000000005","total":100,"status":"PLACED"}
               }
             }
           },
@@ -144,16 +203,24 @@
     },
     "/api/orders/{id}/status": {
       "post": {
+        "tags": ["Orders"],
+        "operationId": "changeStatus",
         "summary": "Change order status",
         "description": "Restaurant accepts after payment and marks READY. Assigned rider picks up and delivers. Cancellation needs a nonblank reason. Customer can cancel PLACED, restaurant through ACCEPTED and admin through READY. Requires a bearer token.",
         "security": [{"Bearer":[]}],
-        "parameters": [{"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}],
+        "parameters": [{"name":"id","description":"Order UUID","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}],
         "requestBody": {
           "required": true,
-          "content": {"application/json":{"schema":{"$ref":"#/components/schemas/ChangeStatus"},"example":{"status":"ACCEPTED"}}}
+          "content": {"application/json":{"schema":{"$ref":"#/components/schemas/ChangeStatus"},"examples":{
+            "accept":{"value":{"status":"ACCEPTED"}},
+            "ready":{"value":{"status":"READY"}},
+            "pickup":{"value":{"status":"PICKED_UP"}},
+            "deliver":{"value":{"status":"DELIVERED"}},
+            "cancel":{"value":{"status":"CANCELLED","reason":"Change of plans"}}
+          }}}
         },
         "responses": {
-          "200": {"description":"Updated order","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Order"}}}},
+          "200": {"description":"Updated order","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Order"},"example":{"id":"00000000-0000-4000-8000-000000000005","total":100,"status":"ACCEPTED"}}}},
           "400": {"$ref":"#/components/responses/Invalid"},
           "401": {"$ref":"#/components/responses/Unauthorized"},
           "403": {"$ref":"#/components/responses/Forbidden"},
@@ -168,8 +235,10 @@
     },
     "/api/payments/webhook": {
       "post": {
+        "tags": ["Payments"],
+        "operationId": "paymentWebhook",
         "summary": "Record payment success",
-        "description": "X-Signature requires t=<unix seconds>,v1=<hex HMAC-SHA256(secret, \"<t>.<raw body>\")>. Clock skew up to 300 seconds. Duplicate event or paid order and amount mismatch return 409.",
+        "description": "Provider signature only, no JWT. Use a fresh event ID and the order total in minor units. X-Signature requires `t=<unix seconds>,v1=<hex HMAC-SHA256(secret, \"<t>.<raw body>\")>`. Clock skew up to 300 seconds. Duplicate event or paid order and amount mismatch return 409.",
         "security": [],
         "parameters": [{"name":"X-Signature","in":"header","required":true,"schema":{"type":"string","pattern":"^t=[0-9]{1,19},v1=[a-fA-F0-9]{64}$"}}],
         "requestBody": {
@@ -180,7 +249,7 @@
               "example": {
                 "id": "payment-1",
                 "type": "payment.succeeded",
-                "data": {"order_id":"00000000-0000-4000-8000-000000000002","amount":100}
+                "data": {"order_id":"00000000-0000-4000-8000-000000000005","amount":100}
               }
             }
           }
@@ -213,16 +282,18 @@
     },
     "/api/riders/{id}/location": {
       "post": {
+        "tags": ["Rider Location"],
+        "operationId": "updateLocation",
         "summary": "Update rider location",
         "description": "Same rider bearer token only. Send every five seconds. Redis receipt order wins. Offline after 60 seconds.",
         "security": [{"Bearer":[]}],
-        "parameters": [{"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}],
+        "parameters": [{"name":"id","description":"Rider UUID","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}],
         "requestBody": {
           "required": true,
           "content": {"application/json":{"schema":{"$ref":"#/components/schemas/Point"},"example":{"lat":12.98,"lng":77.6}}}
         },
         "responses": {
-          "204": {"description":"Location recorded"},
+          "204": {"description":"Location recorded. Empty response body."},
           "400": {"$ref":"#/components/responses/Invalid"},
           "401": {"$ref":"#/components/responses/Unauthorized"},
           "403": {"$ref":"#/components/responses/Forbidden"},
@@ -236,17 +307,19 @@
     },
     "/api/riders/{id}/offers": {
       "get": {
+        "tags": ["Rider Dispatch"],
+        "operationId": "listOffers",
         "summary": "Poll rider offers",
-        "description": "Same rider bearer token only. Unexpired pending offers ordered by deadline then ID. Returns an empty array when none remain.",
+        "description": "Same rider bearer token only. Execute again to poll. Each offer expires after 30 seconds. Riders go offline after 60 seconds without a location. Unexpired pending offers ordered by deadline then ID. Returns an empty array when none remain.",
         "security": [{"Bearer":[]}],
-        "parameters": [{"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}],
+        "parameters": [{"name":"id","description":"Rider UUID","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}],
         "responses": {
           "200": {
             "description": "Rider offers",
             "content": {
               "application/json": {
                 "schema": {"$ref":"#/components/schemas/Offers"},
-                "example": {"offers":[{"offer_id":"00000000-0000-4000-8000-000000000004","order_id":"00000000-0000-4000-8000-000000000002"}]}
+                "example": {"offers":[{"offer_id":"00000000-0000-4000-8000-000000000004","order_id":"00000000-0000-4000-8000-000000000005"}]}
               }
             }
           },
@@ -261,17 +334,19 @@
     },
     "/api/riders/{id}/offers/{offerId}/accept": {
       "post": {
+        "tags": ["Rider Dispatch"],
+        "operationId": "acceptOffer",
         "summary": "Accept a pending rider offer",
         "description": "Same rider bearer token and empty body. Requires fresh presence and a decision before the 30-second deadline. Keeps READY. Retrying an ASSIGNED offer returns the current order.",
         "security": [{"Bearer":[]}],
-        "parameters": [{"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}},{"name":"offerId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}],
+        "parameters": [{"name":"id","description":"Rider UUID","in":"path","required":true,"schema":{"type":"string","format":"uuid"}},{"name":"offerId","description":"Pending offer UUID from the offers list","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}],
         "responses": {
           "200": {
             "description": "Assigned order",
             "content": {
               "application/json": {
                 "schema": {"$ref":"#/components/schemas/Order"},
-                "example": {"id":"00000000-0000-4000-8000-000000000002","status":"READY","total":100}
+                "example": {"id":"00000000-0000-4000-8000-000000000005","status":"READY","total":100}
               }
             }
           },
@@ -288,17 +363,19 @@
     },
     "/api/orders/{id}/track": {
       "get": {
+        "tags": ["Live Tracking"],
+        "operationId": "trackOrder",
         "summary": "Track an order over SSE",
-        "description": "Owning customer only. Replay missing order versions through the current snapshot, then stream order and location changes. Snapshot and order have decimal IDs. Location has no ID. Live frames carry rider, assigned (except on location), UTC eta and eta_reason. Estimates are approximate. Heartbeat every 15 seconds. Closes after delivery, cancellation or credential expiry. Returns 503 before streaming when all 4096 local subscription slots are occupied.",
+        "description": "Owning customer JWT only. Execute opens Live tracking and returns the first frame here. Disconnect in the panel. Replay missing order versions through the current snapshot, then stream order and location changes. Snapshot and order have decimal IDs. Location has no ID. Live frames carry rider, assigned (except on location), UTC eta and eta_reason. Estimates are approximate. Heartbeat every 15 seconds. Closes after delivery, cancellation or credential expiry. Returns 503 before streaming when all 4096 local subscription slots are occupied.",
         "security": [{"Bearer":[]}],
-        "parameters": [{"name":"id","in":"path","required":true,"schema":{"type":"string","format":"uuid"}},{"name":"Last-Event-ID","in":"header","required":false,"schema":{"type":"string"},"description":"Last durable version for this order. Invalid or unavailable cursors reset."}],
+        "parameters": [{"name":"id","description":"Order UUID","in":"path","required":true,"schema":{"type":"string","format":"uuid"}},{"name":"Last-Event-ID","in":"header","required":false,"schema":{"type":"string"},"description":"Last durable version for this order. Invalid or unavailable cursors reset."}],
         "responses": {
           "200": {
             "description": "Unbuffered event stream",
             "content": {
               "text/event-stream": {
                 "schema": {"type":"string"},
-                "example": "id: 1\nevent: snapshot\ndata: {\"id\":\"00000000-0000-4000-8000-000000000002\",\"status\":\"PLACED\",\"total\":100,\"kind\":\"PLACED\",\"rider\":null,\"assigned\":false,\"eta\":null,\"eta_reason\":\"UNASSIGNED\"}\n\n"
+                "example": "id: 1\nevent: snapshot\ndata: {\"id\":\"00000000-0000-4000-8000-000000000005\",\"status\":\"PLACED\",\"total\":100,\"kind\":\"PLACED\",\"rider\":null,\"assigned\":false,\"eta\":null,\"eta_reason\":\"UNASSIGNED\"}\n\n"
               }
             }
           },
@@ -313,8 +390,10 @@
     },
     "/api/support/ask": {
       "post": {
+        "tags": ["AI Customer Support"],
+        "operationId": "askSupport",
         "summary": "Ask about an order",
-        "description": "Order owner only. Ask about progress, pickup, arrival or a delay. Keep personal information out of questions. Configured models plan read-only tool calls. A local fallback handles recognized questions if the provider is unavailable.",
+        "description": "Customer JWT for the order owner only. HTTP 200 does not establish which provider answered. Ask about progress, pickup, arrival or a delay. Keep personal information out of questions. Configured models plan read-only tool calls. A local fallback handles recognized questions if the provider is unavailable.",
         "security": [{"Bearer":[]}],
         "requestBody": {
           "required": true,
@@ -329,7 +408,12 @@
                   "question": {"type":"string","minLength":1,"maxLength":1000,"pattern":"\\S"}
                 }
               },
-              "example": {"order_id":"00000000-0000-4000-8000-000000000002","question":"Why is my order late?"}
+              "examples": {
+                "Where is my order?":{"value":{"order_id":"00000000-0000-4000-8000-000000000005","question":"Where is my order?"}},
+                "Why is my order late?":{"value":{"order_id":"00000000-0000-4000-8000-000000000005","question":"Why is my order late?"}},
+                "When will my order arrive?":{"value":{"order_id":"00000000-0000-4000-8000-000000000005","question":"When will my order arrive?"}},
+                "Has my rider picked up the order?":{"value":{"order_id":"00000000-0000-4000-8000-000000000005","question":"Has my rider picked up the order?"}}
+              }
             }
           }
         },
@@ -355,7 +439,7 @@
                   }
                 },
                 "example": {
-                  "order_id": "00000000-0000-4000-8000-000000000002",
+                  "order_id": "00000000-0000-4000-8000-000000000005",
                   "status": "READY",
                   "answer": "Your order is ready. No rider is assigned yet. An arrival estimate is unavailable. No eligible rider was found on the last search.",
                   "delay_reason": "NO_RIDER",
@@ -377,7 +461,7 @@
     }
   },
   "components": {
-    "securitySchemes": {"Bearer":{"type":"http","scheme":"bearer","bearerFormat":"JWT"}},
+    "securitySchemes": {"Bearer":{"type":"http","scheme":"bearer","bearerFormat":"JWT","description":"Paste just the token. Log out to change roles. Never share tokens."}},
     "responses": {
       "Invalid": {
         "description": "Invalid request or fixture budget exceeded",

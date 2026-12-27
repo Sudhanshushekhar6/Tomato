@@ -17,9 +17,6 @@ import (
 //go:embed openapi.json
 var spec []byte
 
-//go:embed docs.html
-var docs []byte
-
 func New(log *slog.Logger, ready func(context.Context) bool, fixtures *eval.Service, services Services) *gin.Engine {
 	r := gin.New()
 	r.RedirectTrailingSlash = false
@@ -68,11 +65,10 @@ func New(log *slog.Logger, ready func(context.Context) bool, fixtures *eval.Serv
 		document, _ = json.Marshal(doc)
 	}
 	r.GET("/openapi.json", func(c *gin.Context) {
+		c.Header("Cache-Control", "no-store")
 		c.Data(http.StatusOK, "application/json", document)
 	})
-	r.GET("/docs", func(c *gin.Context) {
-		c.Data(http.StatusOK, "text/html; charset=utf-8", docs)
-	})
+	r.GET("/docs", documentation(fixtures != nil))
 	return r
 }
 

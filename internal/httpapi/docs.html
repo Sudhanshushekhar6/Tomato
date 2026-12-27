@@ -1,61 +1,114 @@
 <!doctype html>
 <html lang="en">
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Tomato Live API</title>
-<style>
- body { font: 1rem/1.55 system-ui; max-width: 48rem; margin: 4rem auto; padding: 0 1rem; color: #20252c }
- a,summary { color: #a62c1b }
- details { border-top: 1px solid #ddd; padding: 1rem 0 }
- summary,button { cursor: pointer; font-weight: 600 }
- button { padding: .5rem 1rem }
- pre { white-space: pre-wrap; overflow-wrap: anywhere }
-</style>
-<h1>Tomato Live API</h1>
-<p><a href="/openapi.json">OpenAPI specification</a></p>
-<main></main>
-<script>
-const main = document.querySelector("main");
-async function render() {
-  const spec = await (await fetch("/openapi.json")).json();
-  for (const [path, methods] of Object.entries(spec.paths)) {
-    for (const [method, op] of Object.entries(methods)) {
-      const item = document.createElement("details");
-      const title = document.createElement("summary");
-      title.textContent = method.toUpperCase() + " " + path + " · " + op.summary;
-      item.append(title);
-      if (op.description) {
-        const description = document.createElement("p");
-        description.textContent = op.description;
-        item.append(description);
-      }
-      if (op.requestBody) {
-        const example = document.createElement("pre");
-        example.textContent = JSON.stringify(op.requestBody.content["application/json"].example, null, 2);
-        item.append(example);
-      }
-      for (const [code, response] of Object.entries(op.responses)) {
-        const line = document.createElement("p");
-        const resolved = response.$ref ? spec.components.responses[response.$ref.split("/").pop()] : response;
-        line.textContent = code + " " + resolved.description;
-        item.append(line);
-      }
-      if (method === "get" && !op.security) {
-        const run = document.createElement("button");
-        const result = document.createElement("pre");
-        run.textContent = "Send GET";
-        run.onclick = async () => {
-          try {
-            const res = await fetch(path);
-            result.textContent = res.status + " " + await res.text();
-          } catch { result.textContent = "Request failed"; }
-        };
-        item.append(run, result);
-      }
-      main.append(item);
-    }
-  }
-}
-render().catch(() => main.textContent = "Unable to load specification");
-</script>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tomato Live · API reference</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/docs?asset=swagger-ui.css">
+  <link rel="stylesheet" href="/docs?asset=console.css">
+  <script defer src="/docs?asset=swagger-ui-bundle.js"></script>
+  <script type="module" src="/docs?asset=console.js"></script>
+</head>
+<body>
+  <header><div class="shell bar">
+    <span class="brand">
+      <svg viewBox="0 0 40 40" width="34" height="34" aria-hidden="true">
+        <path fill="#e63e28" d="M20 11C-4 3-2 38 20 38S44 3 20 11Z"/>
+        <path fill="#16694b" d="M18 10 8 6l6 6-4 4 10-3 9 4-4-6 6-5-10 3 3-7-4-1Z"/>
+        <path stroke="white" stroke-width="3" fill="none" stroke-linecap="round" d="M9 20q0 5 4 8"/>
+      </svg>Tomato Live
+    </span>
+    {{if .}}<span class="badge" id="assessment">Evaluation</span>{{end}}
+    <a href="/openapi.json">OpenAPI JSON ↗</a>
+  </div></header>
+  <main class="shell">
+    <h1>API reference</h1>
+    <p class="lead">Expand an operation, select <b>Try it out</b>, edit the inputs and <b>Execute</b>. Requests go to <code id="origin"></code>.</p>
+    <div class="tools">
+      <details id="guide">
+        <summary>Order walkthrough</summary>
+        <div class="panel">
+          <h2>One order, three roles</h2>
+          <p>Use synthetic data in isolated evaluation only. Paste a raw JWT in <b>Authorize</b>. To switch, log out there and authorize again. {{if .}}After provisioning, the role buttons use the first actor of each type.{{end}} An active stream or simulator keeps its starting identity until stopped.</p>
+          <ol>
+            <li><b>Public</b> · Generate one of each actor in Evaluation. Keep IDs and tokens private. This requires evaluation mode.</li>
+            <li><b>Customer</b> · Authorize with the customer token.</li>
+            <li><b>Customer</b> · POST Orders with the restaurant ID, total, dropoff and a new Idempotency-Key. Copy the order ID.</li>
+            <li><b>Customer</b> · Repeat unchanged. Expect 201 and the same ID.</li>
+            <li><b>Payment provider</b> · Enter a unique payment ID, order ID and matching amount. {{if .}}Use <code>auto</code> in X-Signature for the assessment mock.{{else}}Supply a signed webhook in the isolated environment.{{end}} No JWT.</li>
+            <li><b>Restaurant</b> · Switch to the restaurant that received the order.</li>
+            <li><b>Restaurant</b> · POST status with ACCEPTED after payment.</li>
+            <li><b>Rider</b> · Start rider movement near the restaurant with the rider JWT or send location every five seconds.</li>
+            <li><b>Restaurant</b> · Set READY to queue dispatch.</li>
+            <li><b>Rider</b> · Switch to the rider. GET offers using the rider ID. Execute again if empty.</li>
+            <li><b>Rider</b> · POST accept with rider ID and offer ID within 30 seconds. Status stays READY.</li>
+            <li><b>Customer</b> · Connect live tracking with the owner JWT and order ID.</li>
+            <li><b>Assigned rider</b> · Set PICKED_UP.</li>
+            <li><b>Customer</b> · Watch location and estimated arrival change while the rider moves.</li>
+            <li><b>Customer</b> · Ask about pickup, location, delays or arrival under AI Customer Support.</li>
+            <li><b>Assigned rider</b> · Set DELIVERED. Observe the final event, stop movement and reload to clear the session.</li>
+          </ol>
+        </div>
+      </details>
+      {{if .}}
+      <details id="movement">
+        <summary>Rider movement</summary>
+        <div class="panel">
+          <h2>Simulate one rider</h2>
+          <p>Use a synthetic rider near the restaurant. Sends one point now, then moves slightly every five seconds for up to five minutes. A rider goes offline after 60 seconds of silence.</p>
+          <form id="ride" autocomplete="off">
+            <div class="fields">
+              <label>Rider ID<input id="rider-id" required></label>
+              <label>Rider JWT<input id="rider-token" type="password" autocomplete="off" placeholder="Use current authorization"></label>
+              <label>Latitude<input id="lat" type="number" step="any" required min="-85.05112878" max="85.05112878" value="12.97"></label>
+              <label>Longitude<input id="lng" type="number" step="any" required min="-180" max="180" value="77.59"></label>
+            </div>
+            <button id="start">Start movement</button>
+            <button type="button" id="stop" disabled>Stop</button>
+            <output id="progress">Stopped</output>
+          </form>
+        </div>
+      </details>
+      {{end}}
+      <details id="tracker">
+        <summary>Live tracking</summary>
+        <div class="panel">
+          <h2>Customer stream</h2>
+          <p>Use the owner's token. Connect again to replay from the last order event. Locations refresh from the current snapshot. Clear the cursor to start fresh.</p>
+          <form id="track" autocomplete="off">
+            <div class="fields">
+              <label>Order ID<input id="order-id" required></label>
+              <label>Customer JWT<input id="customer-token" type="password" autocomplete="off" placeholder="Use current authorization"></label>
+              <label>Last-Event-ID<input id="cursor" inputmode="numeric" pattern="[0-9]*" placeholder="Optional"></label>
+            </div>
+            <button id="connect">Connect</button>
+            <button type="button" id="disconnect" disabled>Disconnect</button>
+            <output id="connection">Disconnected</output>
+          </form>
+          <dl class="fields">
+            <div><dt>Order status</dt><dd id="status">—</dd></div>
+            <div><dt>Rider coordinates</dt><dd id="position">—</dd></div>
+            <div><dt>Arrival · estimate until delivery</dt><dd id="arrival">—</dd></div>
+          </dl>
+          <details><summary>Response headers</summary><pre id="headers"></pre></details>
+          <h3>Events · newest first</h3>
+          <pre id="history" tabindex="0">No events yet</pre>
+        </div>
+      </details>
+    </div>
+    {{if .}}
+    <div class="session" id="session" hidden>
+      <b>Use token</b>
+      <button data-role="customers">Customer</button>
+      <button data-role="restaurants">Restaurant</button>
+      <button data-role="riders">Rider</button>
+      <output id="identity"></output>
+    </div>
+    {{end}}
+    <p class="hint">Tokens stay in this page's memory. Reload to clear. {{if .}}For synthetic payments, enter <code>auto</code> in X-Signature to sign on Execute using the public assessment value.{{end}}</p>
+    <div id="swagger"><p>Loading the API specification…</p></div>
+    <noscript>Enable JavaScript for interactive requests.</noscript>
+  </main>
+</body>
 </html>

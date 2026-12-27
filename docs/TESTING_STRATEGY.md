@@ -12,7 +12,7 @@ For P1, run the [isolated suite](../README.md#verification). Test-only routes ch
 
 | ID | Automated cases and oracle |
 |---|---|
-| API1 | Compare Gin route inventory and OpenAPI to [contract](API_DESIGN.md). Fetch /docs and parse spec. Execute exact evaluator JSON fixtures with varied counts, zero arrays, capacity 2, tokens and raw signature header. Assert exact actor and offers key sets without wrappers, mandatory Order fields and types, flag-off 404, validation errors and common error shape |
+| API1 | Compare Gin route inventory and OpenAPI to [contract](API_DESIGN.md). Check /docs asset isolation in both modes and run the [browser smoke](#browser-smoke). Execute exact evaluator JSON fixtures with varied counts, zero arrays, capacity 2, tokens and raw signature header. Assert exact actor and offers key sets without wrappers, mandatory Order fields and types, flag-off 404, validation errors and common error shape |
 | AUTH1 | Matrix of four roles against every route, foreign order, nested rider/offer mismatch and cross-customer SSE/support. Exercise wrong key/algorithm, expiry, issuer, audience, disabled identity and version revocation. Check no mutation or leaked object on failure |
 | DB1 | Apply migrations twice via runner, upgrade previous schema and restore a disposable backup. Directly violate FK, total, amount, state, accepted deadline, unique key, live slot and historical acceptance constraints. Assert rejection and rollback. Inspect query plans on populated fixtures |
 | ORD1 | Race 50 identical creates with one customer/key, assert one order, one initial event and identical 201 results. Replay after state change. Change body for 409, change principal for separate order. Force rollback between claim and insert and retry |
@@ -78,6 +78,16 @@ Use the real hooks and API. Provision customers, restaurants and 100 riders near
 Capture attempted, successful, rejected, pending and drained orders, assignment throughput, ready-to-offer and ready-to-accept p50/p95/p99, SSE lag, ping latency, SQL waits, errors and queue depth. Check all requested orders were created in-window and account for every ID. Target completion of all assignments within the healthy run and low single-digit-second first offers internally. The brief supplies no percentile SLA or exact completion definition. Report actual in-window counts, failures and drain time separately. Zero assignments cannot pass.
 
 Audit during load and after drain using a read-only test connection and the API event log. Fail on more than one accepted offer per order across history, overlapping reservations per slot, more live holds than slots, assignment without payment, duplicate delivery, unexplained missing work or mismatched actor. Check historical concurrency by sorting issued_at and closed_at per slot with releases before acquisitions at equal time. Cross-check customer-visible state against accepted offer IDs. Preserve redacted violation details and random seed for reproduction. Use API-only checks on public targets and label any unavailable database evidence.
+
+## Browser smoke
+
+Use a disposable evaluation stack with the public mock signing value and disabled LLM. The [Playwright test](../scripts/swagger-smoke.cjs) requires Chrome and Node, creates three actors and exercises delivery and cancellation. It rejects off-origin traffic. Substitute the local port in PowerShell.
+
+```powershell
+npm.cmd install --prefix bin/docs-tools --ignore-scripts --no-audit --no-fund playwright@1.66.1
+$env:NODE_PATH = (Resolve-Path bin/docs-tools/node_modules).Path
+node scripts/swagger-smoke.cjs 8080
+```
 
 ## P8 verification
 

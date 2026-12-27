@@ -82,7 +82,25 @@ func TestHealthAndErrors(t *testing.T) {
 
 func TestDocumentation(t *testing.T) {
 	for _, fixtures := range []*eval.Service{nil, {}} {
-		checkDocumentation(t, New(slog.Default(), func(context.Context) bool { return true }, fixtures, Services{}))
+		r := New(slog.Default(), func(context.Context) bool { return true }, fixtures, Services{WebhookSecret: []byte("server-only-canary")})
+		checkDocumentation(t, r)
+		for _, asset := range []string{"", "swagger-ui-bundle.js", "swagger-ui.css", "console.css", "console.js", "tracking.js", "assessment.js", "../router.go", "ui/assessment.js"} {
+			w := request(r, "GET", "/docs?asset="+asset)
+			want := 200
+			if strings.Contains(asset, "/") || (asset == "assessment.js" && fixtures == nil) {
+				want = 404
+			}
+			if w.Code != want || w.Body.Len() == 0 || bytes.Contains(w.Body.Bytes(), []byte("server-only-canary")) {
+				t.Errorf("unexpected documentation asset %q: %d", asset, w.Code)
+			}
+			if asset == "" {
+				if !strings.Contains(w.Header().Get("Content-Security-Policy"), "connect-src 'self'") ||
+					!strings.Contains(w.Body.String(), "swagger-ui-bundle.js") ||
+					strings.Contains(w.Body.String(), "id=\"movement\"") != (fixtures != nil) {
+					t.Error("incorrect documentation isolation")
+				}
+			}
+		}
 	}
 }
 
@@ -94,15 +112,26 @@ func checkDocumentation(t *testing.T, r *gin.Engine) {
 	w := request(r, "GET", "/openapi.json")
 	var doc struct {
 		OpenAPI string
-		Paths   map[string]map[string]struct{ Responses map[string]any }
+		Paths   map[string]map[string]struct {
+			OperationID string
+			Tags        []string
+			Description string
+			Responses   map[string]any
+		}
 	}
 	if w.Code != 200 || json.Unmarshal(w.Body.Bytes(), &doc) != nil || doc.OpenAPI != "3.0.3" {
 		t.Fatal("invalid spec")
 	}
+	seen := make(map[string]bool)
 	for _, route := range r.Routes() {
 		path := strings.NewReplacer(":id", "{id}", ":offerId", "{offerId}").Replace(route.Path)
 		ops := doc.Paths[path]
 		method := strings.ToLower(route.Method)
+		op := ops[method]
+		if op.OperationID == "" || seen[op.OperationID] || len(op.Tags) != 1 || op.Description == "" {
+			t.Errorf("missing operation metadata or duplicate ID: %s", path)
+		}
+		seen[op.OperationID] = true
 		code := "200"
 		if path == "/api/orders" {
 			code = "201"

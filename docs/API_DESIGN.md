@@ -24,6 +24,12 @@ Require a single JSON object for nonempty commands, bounded strings, finite coor
 
 All API operations can return 429 with an integer Retry-After header in seconds. Requests consume one token per connection or command, including the tracking handshake. The standard error code is rate_limited. Health and documentation remain outside the API budgets. See [configuration and outage behavior](../README.md#rate-limits).
 
+## Interactive reference
+
+The binary embeds Swagger UI 5.36.0 (the two distribution assets and notices in `internal/httpapi/ui/vendor`). GET `/docs?asset=…` serves an allowlist on the documentation route. The page loads the same deployment's `/openapi.json`. The browser sends JWTs in headers and keeps them in page memory. The server omits the assessment script and simulator controls when the fixture route is off. Only the evaluation editor understands `auto`. It signs the serialized webhook in Web Crypto with the public fixture before sending the actual signature. No runtime key enters the page.
+
+The tracking operation hands its single fetch to a bounded streaming reader. The operation shows the first frame and the panel shows subsequent frames. Disconnect or page exit aborts the fetch. The cursor advances on durable IDs only. The simulation stops on an error, manual stop, page exit or 60 pings. Neither tool starts on page load.
+
 ## Routes
 
 | Method and path | Caller and behavior | Success |

@@ -1,0 +1,84 @@
+:root {
+  color-scheme: light;
+  --ink: #182733;
+  --muted: #506071;
+  --line: #dbe1e4;
+  --accent: #bc311d;
+  --paper: #f8f9fa;
+  font: 16px/1.55 system-ui, sans-serif;
+  color: var(--ink);
+  background: var(--paper);
+}
+body { margin: 0 }
+.shell { width: min(1120px, 92%); margin: auto }
+header { background: white; border-bottom: 1px solid var(--line) }
+.bar, .brand, .session { display: flex; align-items: center; gap: .65rem; flex-wrap: wrap }
+.bar { padding: 1rem 0 }
+.brand { font-weight: 750; font-size: 1.18rem; letter-spacing: -.04em }
+.badge { background: #fff1e6; color: #9f3819; font-size: .78rem; font-weight: 650; border-radius: 20px; padding: 3px 10px }
+.bar a { margin-left: auto; text-decoration: none; font-weight: 650; color: var(--accent); font-size: .9rem }
+main.shell { padding: 2rem 0 6rem }
+h1 { font-size: clamp(2rem, 5vw, 3rem); margin: 0; line-height: 1.2; letter-spacing: -.055em }
+.lead, .hint, .panel p { color: var(--muted); margin: .6rem 0 1.25rem }
+.hint { font-size: .88rem; margin-bottom: .5rem }
+.tools { display: flex; flex-wrap: wrap; gap: .65rem }
+.tools > details { flex: 1 1 205px; min-width: 0; background: white; border: 1px solid var(--line); border-radius: 12px }
+.tools > details[open] { flex-basis: 100%; border-color: #94a8b4 }
+.tools summary { cursor: pointer; font-weight: 650; padding: .88rem 1.15rem }
+.tools summary::marker { color: var(--accent) }
+.panel { padding: 1.25rem; border-top: 1px solid var(--line); font-size: .92rem }
+.panel h2 { margin: 0; font-size: 1.2rem }
+.panel h3 { font-size: .95rem }
+.panel ol { margin: 0; padding-left: 1.4rem; columns: 2 330px; column-gap: 3rem }
+.panel li { break-inside: avoid; padding: 0 0 .65rem .2rem }
+.panel li::marker { font-weight: bold; color: var(--accent) }
+.fields { display: grid; gap: .9rem; grid-template-columns: repeat(auto-fit,minmax(min(210px,100%),1fr)); margin: 1rem 0 }
+.fields label, dt { color: var(--muted); font-size: .85rem; font-weight: 600 }
+.fields input { box-sizing: border-box; display: block; margin-top: .3rem; width: 100%; font: inherit; font-weight: 400; color: var(--ink); padding: .7rem; border: 1px solid #a1acb3; border-radius: 6px }
+.fields dd { margin: .3rem 0; font-variant-numeric: tabular-nums }
+.fields > *, .lead, output, .panel pre { overflow-wrap: anywhere }
+.panel pre { background: #182731; color: #e4f5ee; white-space: pre-wrap; max-height: 16rem; overflow: auto; padding: 1rem; border-radius: 8px }
+.panel details summary { padding: .4rem 0 }
+.session[hidden] { display: none }
+.session { margin: 1rem 0; font-size: .9rem }
+.panel button, .session button { font: inherit; font-weight: 600; border: 1px solid var(--line); background: white; color: var(--ink); padding: .55rem .9rem; cursor: pointer; border-radius: 8px }
+.panel button:first-of-type { background: var(--ink); color: white }
+.panel button:disabled, .session button:disabled { opacity: .55; cursor: default }
+.session button:hover, .panel button:hover { border-color: var(--accent) }
+output { display: inline-block; color: var(--muted); margin: .4rem; font-size: .87rem }
+:focus-visible { outline: 3px solid #326acb; outline-offset: 2px }
+
+#swagger { margin-top: 1rem }
+#swagger .wrapper { padding: 0 }
+#swagger .info, #swagger .curl-command { display: none }
+#swagger .scheme-container { background: transparent; box-shadow: none; margin: 0; padding: .5rem 0 }
+#swagger .auth-wrapper { justify-content: start }
+#swagger .btn.authorize { border: 0; box-shadow: none; background: var(--accent); color: white; padding: .72rem 1.2rem; border-radius: 8px }
+#swagger .btn.authorize svg { fill: white }
+#swagger .filter-container { margin: .5rem auto }
+#swagger .filter input { width: 100%; border: 1px solid var(--line); border-radius: 8px; background: white; padding: .8rem }
+#swagger .opblock-tag { font: 700 1.15rem system-ui,sans-serif; letter-spacing: -.02em; border: 0; margin: 1.5rem 0 .6rem; padding: 0 }
+#swagger .opblock { box-shadow: none; background: white; border-color: var(--line); border-radius: 10px; margin-bottom: .55rem }
+#swagger .opblock-summary { padding: .72rem; border-color: var(--line) }
+#swagger .opblock-summary-method { background: #10684f; text-shadow: none; font-size: .8rem; padding: .45rem }
+#swagger .opblock-get .opblock-summary-method { background: #265eae }
+#swagger .opblock-summary-path { font-size: .91rem; color: var(--ink); overflow-wrap: anywhere; word-break: break-word }
+#swagger .opblock-summary-description { color: var(--muted); font-size: .9rem }
+#swagger .opblock-body { overflow-x: auto }
+#swagger .opblock textarea { font: .9rem/1.5 monospace; min-height: 11rem }
+#swagger .btn.execute { background: #265eae; border-color: #265eae }
+#swagger .dialog-ux .modal-ux { max-height: 90vh; overflow-y: auto }
+@media (max-width: 740px) {
+  .bar { gap: .5rem }
+  .bar a { font-size: .76rem }
+  .panel { padding: .9rem }
+  #swagger .opblock-summary-control { flex-wrap: wrap; gap: .45rem; min-width: 0 }
+  #swagger .opblock-summary-path, #swagger .opblock-summary-description { flex-basis: 100%; max-width: 100%; padding: 0; text-align: left }
+  #swagger .opblock-summary-path { font-size: .8rem }
+  #swagger .parameters tr, #swagger .responses-table tr { display: block }
+  #swagger .parameters thead, #swagger .responses-table thead { display: none }
+  #swagger .parameters td, #swagger .responses-table td { box-sizing: border-box; display: block; width: 100%; padding: .4rem 0 }
+  #swagger .parameters, #swagger .responses-table { table-layout: fixed }
+  #swagger .parameters input, #swagger .opblock select, #swagger .dialog-ux input { width: 100%; min-width: 0; max-width: 100% }
+  #swagger .opblock-section-header, #swagger .content-type-wrapper { flex-wrap: wrap; gap: .5rem }
+}

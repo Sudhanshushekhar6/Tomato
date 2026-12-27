@@ -63,7 +63,7 @@ Use exact [wire examples and deployment settings](API_DESIGN.md). API1 covers ev
 | POST /api/eval/actors | P1/P9 ENG3, environment gate enabled, counts, near, rider_capacity, tokens and capacity |
 | POST /api/payments/webhook | P2/P9 PAY1, PAY2, ENG3, exact mock payload, X-Signature and environment-injected test value |
 | POST /api/support/ask | P6 AI1, AI2 |
-| GET /docs | P0/P9 ENG1, ENG3, OpenAPI reachable |
+| GET /docs | P0/P9 ENG1, ENG3, API1. Embedded Swagger UI, browser lifecycle, evaluation gating and SSE replay via [browser smoke](../scripts/swagger-smoke.cjs) |
 | GET /openapi.json | P0 API1 [route parity and documentation smoke](../internal/httpapi/router_test.go) |
 | GET /livez and GET /readyz | P0 ENG1/ENG2 [migration and pool checks](../internal/platform/stores_integration_test.go), [Compose outage and recovery](../.github/workflows/ci.yml) |
 
